@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Eye,
   FileAudio,
+  FileText,
   FileVideo,
   History,
   RefreshCw,
@@ -55,10 +58,42 @@ const PROCESSING_BADGE = {
 export function EvidenceReviewPage() {
   const [evidenceList, setEvidenceList] = useState([]);
   const [conflicts, setConflicts] = useState([]);
+  const [requestCustomerMap, setRequestCustomerMap] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [analyzingId, setAnalyzingId] = useState(null);
+  const [expandedGroupKey, setExpandedGroupKey] = useState(null);
+
+  const groupedEvidence = useMemo(() => {
+    const map = new Map();
+    for (const ev of evidenceList) {
+      const sr = ev.serviceRequestId;
+      const key = sr?._id || 'unlinked';
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          requestNumber: sr?.requestNumber || '—',
+          serviceTitle: sr?.serviceTitle || 'Service Request',
+          customerName: sr?.customerId?.name || requestCustomerMap[key] || 'Customer',
+          technicianName: ev.uploadedBy?.name || 'Technician',
+          latestUploadedAt: ev.uploadedAt || ev.createdAt,
+          items: [],
+        });
+      }
+      const group = map.get(key);
+      group.items.push(ev);
+      if (
+        ev.uploadedAt &&
+        (!group.latestUploadedAt || new Date(ev.uploadedAt) > new Date(group.latestUploadedAt))
+      ) {
+        group.latestUploadedAt = ev.uploadedAt;
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.latestUploadedAt || 0) - new Date(a.latestUploadedAt || 0)
+    );
+  }, [evidenceList, requestCustomerMap]);
 
   // Manual Review Modal state
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -76,12 +111,18 @@ export function EvidenceReviewPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [evRes, confRes] = await Promise.all([
+      const [evRes, confRes, srRes] = await Promise.all([
         apiClient.get('/evidence', { params: { limit: 100 } }),
         apiClient.get('/evidence/conflicts'),
+        apiClient.get('/service-requests', { params: { limit: 100 } }).catch(() => null),
       ]);
       setEvidenceList(Array.isArray(evRes?.data?.data) ? evRes.data.data : []);
       setConflicts(Array.isArray(confRes?.data?.data) ? confRes.data.data : []);
+      const map = {};
+      for (const sr of Array.isArray(srRes?.data?.data) ? srRes.data.data : []) {
+        if (sr?._id && sr?.customerId?.name) map[sr._id] = sr.customerId.name;
+      }
+      setRequestCustomerMap(map);
     } catch (err) {
       setError(err);
     } finally {
@@ -195,7 +236,7 @@ export function EvidenceReviewPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-ink">Evidence Review</h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Review original field evidence manually or with AI Evidence Analysis. AI failures never block manual verification.
+            One verified review (AI-assisted or manual) is enough. If AI analysis fails or is unavailable, verify the evidence manually.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={loadData} leftIcon={<RefreshCw className="h-3.5 w-3.5" />}>
@@ -281,100 +322,212 @@ export function EvidenceReviewPage() {
             </CardContent>
           </Card>
 
-          {/* Evidence Table */}
+          {/* Grouped Evidence Table (one row per customer/request — click to expand files) */}
           <div className="space-y-3">
-            <h3 className="text-base font-semibold text-ink">Uploaded Evidence ({evidenceList.length})</h3>
+            <h3 className="text-base font-semibold text-ink">
+              Uploaded Evidence ({groupedEvidence.length} request{groupedEvidence.length === 1 ? '' : 's'} · {evidenceList.length} file{evidenceList.length === 1 ? '' : 's'})
+            </h3>
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Evidence ID</TableHead>
-                  <TableHead>Request / Tech</TableHead>
-                  <TableHead>File / Item</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>AI Processing</TableHead>
+                  <TableHead className="w-10" />
+                  <TableHead>Customer / Problem</TableHead>
+                  <TableHead>Request ID</TableHead>
+                  <TableHead>Technician</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Files</TableHead>
+                  <TableHead>AI Status</TableHead>
                   <TableHead>Verification</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {evidenceList.length === 0 ? (
-                  <TableEmpty colSpan={7} message="No evidence records uploaded yet." />
+                {groupedEvidence.length === 0 ? (
+                  <TableEmpty colSpan={8} message="No evidence records uploaded yet." />
                 ) : (
-                  evidenceList.map((ev) => (
-                    <TableRow key={ev._id}>
-                      <TableCell>
-                        <div className="font-mono text-xs font-medium text-ink">
-                          {ev.evidenceId || ev._id.slice(-8)}
-                        </div>
-                        <div className="text-[11px] text-ink-muted">
-                          {ev.uploadedAt ? new Date(ev.uploadedAt).toLocaleString() : '—'}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-mono text-xs text-ink">
-                          {ev.serviceRequestId?.requestNumber || '—'}
-                        </div>
-                        <div className="text-xs text-ink-secondary">
-                          {ev.uploadedBy?.name || '—'}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5 text-sm text-ink">
-                          {ev.fileType === 'audio' ? (
-                            <FileAudio className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
-                          ) : ev.fileType === 'video' ? (
-                            <FileVideo className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
-                          ) : (
-                            <Camera className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
-                          )}
-                          <span className="truncate max-w-[170px]">{ev.originalFileName}</span>
-                        </div>
-                        {ev.checklistItemId && (
-                          <div className="text-[11px] text-ink-muted">Item: {ev.checklistItemId}</div>
+                  groupedEvidence.map((group) => {
+                    const isExpanded = expandedGroupKey === group.key;
+                    const processedCount = group.items.filter((i) => i.processingStatus === 'processed').length;
+                    const failedUnverifiedCount = group.items.filter(
+                      (i) => i.processingStatus === 'failed' && i.verificationStatus !== 'verified'
+                    ).length;
+                    const verifiedCount = group.items.filter((i) => i.verificationStatus === 'verified').length;
+                    const rejectedCount = group.items.filter((i) =>
+                      ['rejected', 'recapture_required'].includes(i.verificationStatus)
+                    ).length;
+                    const allVerified = group.items.length > 0 && verifiedCount === group.items.length;
+
+                    return (
+                      <Fragment key={group.key}>
+                        <TableRow
+                          className="cursor-pointer hover:bg-elevated/70"
+                          onClick={() => setExpandedGroupKey(isExpanded ? null : group.key)}
+                        >
+                          <TableCell className="text-ink-muted">
+                            {isExpanded ? (
+                              <ChevronDown className="h-4 w-4 text-primary dark:text-primary-accent" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4" />
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-semibold text-ink">{group.customerName}</div>
+                            <div className="text-xs text-ink-secondary">{group.serviceTitle}</div>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-primary dark:text-primary-accent">
+                            {group.requestNumber}
+                          </TableCell>
+                          <TableCell className="text-sm text-ink-secondary">
+                            {group.technicianName}
+                          </TableCell>
+                          <TableCell className="text-xs text-ink-secondary">
+                            {group.latestUploadedAt
+                              ? new Date(group.latestUploadedAt).toLocaleDateString()
+                              : '—'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="neutral">{group.items.length} file{group.items.length === 1 ? '' : 's'}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                allVerified
+                                  ? 'success'
+                                  : failedUnverifiedCount > 0
+                                  ? 'danger'
+                                  : processedCount === group.items.length
+                                  ? 'success'
+                                  : 'neutral'
+                              }
+                            >
+                              {allVerified && processedCount < group.items.length
+                                ? 'Not needed (verified)'
+                                : failedUnverifiedCount > 0
+                                ? `${failedUnverifiedCount} AI failed · manual ok`
+                                : `${processedCount}/${group.items.length} processed`}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                rejectedCount > 0
+                                  ? 'warning'
+                                  : verifiedCount === group.items.length
+                                  ? 'success'
+                                  : 'info'
+                              }
+                              dot
+                            >
+                              {verifiedCount}/{group.items.length} verified
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+
+                        {isExpanded && (
+                          <TableRow className="bg-canvas/70 hover:bg-canvas/70">
+                            <TableCell colSpan={8} className="p-0">
+                              <div className="border-t border-line px-4 py-3 sm:px-6 overflow-x-auto">
+                                <table className="w-full text-sm">
+                                  <thead>
+                                    <tr className="text-left text-[11px] uppercase tracking-wider text-ink-muted border-b border-line">
+                                      <th className="py-2 pr-3 font-medium">Evidence ID</th>
+                                      <th className="py-2 pr-3 font-medium">File / Item</th>
+                                      <th className="py-2 pr-3 font-medium">Type</th>
+                                      <th className="py-2 pr-3 font-medium">AI Processing</th>
+                                      <th className="py-2 pr-3 font-medium">Verification</th>
+                                      <th className="py-2 text-right font-medium">Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-line">
+                                    {group.items.map((ev) => (
+                                      <tr key={ev._id}>
+                                        <td className="py-2.5 pr-3">
+                                          <div className="font-mono text-xs font-medium text-ink">
+                                            {ev.evidenceId || ev._id.slice(-8)}
+                                          </div>
+                                          <div className="text-[11px] text-ink-muted">
+                                            {ev.uploadedAt ? new Date(ev.uploadedAt).toLocaleString() : '—'}
+                                          </div>
+                                        </td>
+                                        <td className="py-2.5 pr-3">
+                                          <div className="flex items-center gap-1.5 text-sm text-ink">
+                                            {ev.fileType === 'audio' ? (
+                                              <FileAudio className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
+                                            ) : ev.fileType === 'video' ? (
+                                              <FileVideo className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
+                                            ) : ev.fileType === 'document' ? (
+                                              <FileText className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
+                                            ) : (
+                                              <Camera className="h-3.5 w-3.5 text-ink-secondary shrink-0" />
+                                            )}
+                                            <span className="truncate max-w-[220px]">{ev.originalFileName}</span>
+                                          </div>
+                                          {ev.checklistItemId && (
+                                            <div className="text-[11px] text-ink-muted">Item: {ev.checklistItemId}</div>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 pr-3 capitalize text-ink-secondary">{ev.fileType}</td>
+                                        <td className="py-2.5 pr-3">
+                                          {ev.verificationStatus === 'verified' && ev.processingStatus !== 'processed' ? (
+                                            <Badge variant="success">optional · verified</Badge>
+                                          ) : (
+                                            <Badge variant={PROCESSING_BADGE[ev.processingStatus] || 'neutral'}>
+                                              {ev.processingStatus}
+                                            </Badge>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 pr-3">
+                                          <div className="flex flex-col gap-0.5">
+                                            <Badge variant={VERIFICATION_BADGE[ev.verificationStatus] || 'info'} dot>
+                                              {ev.verificationStatus || 'pending'}
+                                            </Badge>
+                                            {ev.verificationMethod && (
+                                              <span className="text-[10px] uppercase tracking-wide text-ink-muted">
+                                                {ev.verificationMethod.replace('_', ' ')}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </td>
+                                        <td className="py-2.5 text-right">
+                                          <div className="inline-flex items-center gap-1.5">
+                                            <Button
+                                              size="sm"
+                                              variant="outline"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                openReviewModal(ev);
+                                              }}
+                                              leftIcon={<Eye className="h-3.5 w-3.5" />}
+                                            >
+                                              Review
+                                            </Button>
+                                            {ev.verificationStatus !== 'verified' && (
+                                              <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                isLoading={analyzingId === ev._id}
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleAnalyze(ev);
+                                                }}
+                                                leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                                                title="Run AI Evidence Analysis (optional — manual review is also enough)"
+                                              >
+                                                Analyze
+                                              </Button>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </TableCell>
+                          </TableRow>
                         )}
-                      </TableCell>
-                      <TableCell className="capitalize text-ink-secondary">{ev.fileType}</TableCell>
-                      <TableCell>
-                        <Badge variant={PROCESSING_BADGE[ev.processingStatus] || 'neutral'}>
-                          {ev.processingStatus}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <Badge variant={VERIFICATION_BADGE[ev.verificationStatus] || 'info'} dot>
-                            {ev.verificationStatus || 'pending'}
-                          </Badge>
-                          {ev.verificationMethod && (
-                            <span className="text-[10px] uppercase tracking-wide text-ink-muted">
-                              {ev.verificationMethod.replace('_', ' ')}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openReviewModal(ev)}
-                            leftIcon={<Eye className="h-3.5 w-3.5" />}
-                          >
-                            Review
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            isLoading={analyzingId === ev._id}
-                            onClick={() => handleAnalyze(ev)}
-                            leftIcon={<Sparkles className="h-3.5 w-3.5" />}
-                            title="Run AI Evidence Analysis"
-                          >
-                            Analyze
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                      </Fragment>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
@@ -424,9 +577,13 @@ export function EvidenceReviewPage() {
                 </div>
                 <div>
                   <p className="text-ink-muted">AI Processing</p>
-                  <Badge variant={PROCESSING_BADGE[activeEv.processingStatus] || 'neutral'}>
-                    {activeEv.processingStatus}
-                  </Badge>
+                  {activeEv.verificationStatus === 'verified' && activeEv.processingStatus !== 'processed' ? (
+                    <Badge variant="success">optional · verified</Badge>
+                  ) : (
+                    <Badge variant={PROCESSING_BADGE[activeEv.processingStatus] || 'neutral'}>
+                      {activeEv.processingStatus}
+                    </Badge>
+                  )}
                 </div>
                 <div>
                   <p className="text-ink-muted">Verification</p>
@@ -437,13 +594,18 @@ export function EvidenceReviewPage() {
               </div>
             </div>
 
-            {/* AI Unavailable Notice (Never blocks manual verification) */}
-            {activeEv.processingStatus === 'failed' && (
+            {/* AI Unavailable Notice (Never blocks manual verification; hidden once manually verified) */}
+            {activeEv.verificationStatus === 'verified' && activeEv.processingStatus !== 'processed' ? (
+              <div className="flex items-center gap-2.5 rounded-control border border-primary/25 bg-primary-soft p-3 text-xs text-ink">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-primary dark:text-primary-accent" />
+                <span>Verified manually — AI analysis is not required for this evidence.</span>
+              </div>
+            ) : activeEv.processingStatus === 'failed' ? (
               <div className="flex items-start gap-2.5 rounded-control border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <div className="space-y-1 flex-1">
                   <p className="font-medium">
-                    AI analysis unavailable. You can continue with manual evidence verification.
+                    AI analysis unavailable. You can verify this evidence manually below — one verified review is enough.
                   </p>
                   <Button
                     size="sm"
@@ -456,7 +618,7 @@ export function EvidenceReviewPage() {
                   </Button>
                 </div>
               </div>
-            )}
+            ) : null}
 
             {/* AI Observations (read-only, separate from human verification) */}
             {reviewDetail.observations?.length > 0 && (

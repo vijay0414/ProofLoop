@@ -26,7 +26,11 @@ export const evidenceService = {
       Evidence.find(filter)
         .populate('uploadedBy', 'name email role')
         .populate('verifiedBy', 'name email role')
-        .populate('serviceRequestId', 'requestNumber serviceTitle status')
+        .populate({
+          path: 'serviceRequestId',
+          select: 'requestNumber serviceTitle status customerId scheduledAt',
+          populate: { path: 'customerId', select: 'name phone' },
+        })
         .sort({ uploadedAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -188,9 +192,14 @@ export const evidenceService = {
     let originalFileName = payload.originalFileName || 'evidence-item';
 
     if (file) {
+      const resourceType = file.mimetype.startsWith('image/')
+        ? 'image'
+        : file.mimetype.startsWith('audio/') || file.mimetype.startsWith('video/')
+        ? 'video'
+        : 'raw';
       const uploaded = await uploadBufferToCloudinary(file.buffer, {
         folder: `proofloop/requests/${request._id}`,
-        resourceType: file.mimetype.startsWith('image/') ? 'image' : 'video',
+        resourceType,
       });
       fileUrl = uploaded.secure_url;
       cloudinaryPublicId = uploaded.public_id;

@@ -175,7 +175,9 @@ export function MediaCaptureControl({
       ? 'audio'
       : file.type.startsWith('video/')
       ? 'video'
-      : 'image';
+      : file.type.startsWith('image/')
+      ? 'image'
+      : 'document';
     setPendingFile({
       file,
       previewUrl: URL.createObjectURL(file),
@@ -277,6 +279,15 @@ export function MediaCaptureControl({
   const showImageBtn = allowedTypes.length === 0 || allowedTypes.includes('image') || allowedTypes.includes('photo');
   const showVideoBtn = allowedTypes.length === 0 || allowedTypes.includes('video');
   const showAudioBtn = allowedTypes.length === 0 || allowedTypes.includes('audio');
+  const showDocumentBtn = allowedTypes.length === 0 || allowedTypes.includes('document');
+
+  const acceptList = [
+    showImageBtn ? 'image/*' : '',
+    showVideoBtn ? 'video/mp4,video/webm,video/quicktime' : '',
+    showDocumentBtn ? 'application/pdf,text/plain,.pdf,.doc,.docx,.txt' : '',
+  ]
+    .filter(Boolean)
+    .join(',');
 
   return (
     <div className="space-y-3">
@@ -295,14 +306,12 @@ export function MediaCaptureControl({
           </Button>
         )}
 
-        {(showImageBtn || showVideoBtn) && !isCameraOpen && (
+        {(showImageBtn || showVideoBtn || showDocumentBtn) && !isCameraOpen && (
           <>
             <input
               ref={fileInputRef}
               type="file"
-              accept={[showImageBtn ? 'image/*' : '', showVideoBtn ? 'video/mp4,video/webm,video/quicktime' : '']
-                .filter(Boolean)
-                .join(',')}
+              accept={acceptList}
               className="sr-only"
               onChange={handleImagePick}
             />
@@ -314,7 +323,11 @@ export function MediaCaptureControl({
               onClick={() => fileInputRef.current?.click()}
               disabled={isRecording || uploadState === 'uploading'}
             >
-              {showVideoBtn ? 'Upload Photo / Video' : 'Upload File'}
+              {showDocumentBtn && !showImageBtn && !showVideoBtn
+                ? 'Upload Document'
+                : showVideoBtn
+                ? 'Upload Photo / Video'
+                : 'Upload File'}
             </Button>
           </>
         )}
@@ -419,11 +432,23 @@ export function MediaCaptureControl({
       {pendingFile && (
         <div className="rounded-control border border-line bg-surface p-3 space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <Badge variant={pendingFile.fileType === 'audio' ? 'info' : pendingFile.fileType === 'video' ? 'warning' : 'primary'}>
+            <Badge
+              variant={
+                pendingFile.fileType === 'audio'
+                  ? 'info'
+                  : pendingFile.fileType === 'video'
+                  ? 'warning'
+                  : pendingFile.fileType === 'document'
+                  ? 'neutral'
+                  : 'primary'
+              }
+            >
               {pendingFile.fileType === 'audio'
                 ? 'Voice Note Ready'
                 : pendingFile.fileType === 'video'
                 ? 'Video Preview'
+                : pendingFile.fileType === 'document'
+                ? 'Document Ready'
                 : 'Photo Preview'}
             </Badge>
             <button
@@ -449,6 +474,10 @@ export function MediaCaptureControl({
               src={pendingFile.previewUrl}
               className="max-h-56 w-full rounded-md border border-line bg-black"
             />
+          ) : pendingFile.fileType === 'document' ? (
+            <div className="rounded-md border border-line bg-canvas px-3 py-2 text-xs text-ink">
+              Selected file: <span className="font-medium">{pendingFile.file?.name}</span>
+            </div>
           ) : (
             <audio controls src={pendingFile.previewUrl} className="w-full h-10" />
           )}
