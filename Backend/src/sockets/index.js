@@ -1,12 +1,17 @@
 import { Server } from 'socket.io';
-import { env } from '../config/env.js';
+import { isOriginAllowed } from '../config/cors.js';
 
 let ioInstance = null;
 
 export function initSocketServer(httpServer) {
   ioInstance = new Server(httpServer, {
     cors: {
-      origin: env.clientOrigins,
+      origin(origin, callback) {
+        if (isOriginAllowed(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error(`Origin ${origin} is not allowed by Socket.IO CORS policy`));
+      },
       credentials: true,
       methods: ['GET', 'POST'],
     },

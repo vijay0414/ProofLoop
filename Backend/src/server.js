@@ -16,9 +16,9 @@ async function bootstrap() {
 
   await connectDatabase();
 
-  httpServer.listen(env.PORT, () => {
-    console.info(`[server] ProofLoop API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
-    console.info(`[server] Health check available at http://localhost:${env.PORT}/api/health`);
+  httpServer.listen(env.PORT, '0.0.0.0', () => {
+    console.info(`[server] ProofLoop API listening on port ${env.PORT} (${env.NODE_ENV})`);
+    console.info(`[server] Health check available at /api/health`);
   });
 
   const shutdown = async (signal) => {

@@ -9,6 +9,9 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 
 const app = express();
 
+// Trust Render / reverse-proxy headers (X-Forwarded-For, X-Forwarded-Proto)
+app.set('trust proxy', 1);
+
 // Security & HTTP hardening
 app.use(helmet());
 app.use(cors(corsOptions));
