@@ -5,7 +5,7 @@ import { validate } from '../middlewares/validate.js';
 import { Review, ServiceReport, ServiceRequest, User } from '../models/index.js';
 import { assertGlobalIdentityUnique } from '../services/identityUniqueness.service.js';
 import { ApiError } from '../utils/ApiError.js';
-import { sendResponse } from '../utils/apiResponse.js';
+import { sendResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
 const updateTechnicianProfileSchema = z.object({

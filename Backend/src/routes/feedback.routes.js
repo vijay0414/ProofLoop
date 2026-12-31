@@ -4,7 +4,7 @@ import { authorize, protect } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import { AuditLog, Customer, CustomerFeedback, ServiceReport, ServiceRequest } from '../models/index.js';
 import { ApiError } from '../utils/ApiError.js';
-import { sendResponse } from '../utils/apiResponse.js';
+import { sendResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { idParamSchema, objectIdSchema } from '../validators/common.validator.js';
 

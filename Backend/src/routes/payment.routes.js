@@ -8,7 +8,7 @@ import { AuditLog, Customer, Invoice, Payment, ServiceReport, ServiceRequest } f
 import { pdfInvoiceService } from '../services/pdfInvoiceService.js';
 import { razorpayService } from '../services/razorpay.service.js';
 import { ApiError } from '../utils/ApiError.js';
-import { sendResponse } from '../utils/apiResponse.js';
+import { sendResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { idParamSchema, objectIdSchema } from '../validators/common.validator.js';
 import { createPaymentSchema, updatePaymentStatusSchema } from '../validators/payment.validator.js';
