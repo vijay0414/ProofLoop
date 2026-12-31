@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light Theme Tokens */
+    --color-bg: 248 250 249;           /* #F8FAF9 */
+    --color-sidebar: 255 255 255;      /* #FFFFFF */
+    --color-card: 255 255 255;         /* #FFFFFF */
+    --color-elevated: 241 245 243;     /* subtle muted surface */
+    --color-text: 30 41 59;            /* #1E293B */
+    --color-text-secondary: 100 116 139; /* #64748B */
+    --color-text-muted: 148 163 184;
+    --color-border: 226 232 229;       /* #E2E8E5 */
+    --color-border-strong: 203 213 208;
+    --color-primary-soft: 240 253 244; /* soft green tint */
+
+    color-scheme: light;
+  }
+
+  .dark {
+    /* Dark Theme Tokens */
+    --color-bg: 16 23 19;              /* #101713 */
+    --color-sidebar: 23 34 27;         /* #17221B */
+    --color-card: 28 41 33;            /* #1C2921 */
+    --color-elevated: 35 50 41;        /* subtle elevated dark surface */
+    --color-text: 241 245 242;         /* #F1F5F2 */
+    --color-text-secondary: 163 179 168; /* #A3B3A8 */
+    --color-text-muted: 120 138 126;
+    --color-border: 48 66 56;          /* #304238 */
+    --color-border-strong: 64 87 74;
+    --color-primary-soft: 20 48 31;    /* subtle dark green tint */
+
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas text-ink min-h-screen transition-colors duration-150;
+  }
+
+  /* Accessible focus styling */
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary-accent ring-offset-2 ring-offset-canvas;
+  }
+}
+
+@layer components {
+  .page-container {
+    @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8;
+  }
+}
