@@ -4,7 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 12000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -26,9 +26,11 @@ apiClient.interceptors.response.use(
       status: error.response?.status ?? null,
       code: error.response?.data?.error?.code || error.code || 'NETWORK_ERROR',
       message:
-        error.response?.data?.error?.message ||
-        error.message ||
-        'Unable to reach the ProofLoop API server.',
+        error.code === 'ECONNABORTED'
+          ? 'The server is waking up (cold start). Please wait a few seconds and try again.'
+          : error.response?.data?.error?.message ||
+            error.message ||
+            'Unable to reach the ProofLoop API server.',
       details: error.response?.data?.error?.details || null,
     };
     return Promise.reject(normalized);
