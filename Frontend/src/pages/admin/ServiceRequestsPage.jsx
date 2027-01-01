@@ -431,14 +431,22 @@ export function ServiceRequestsPage() {
                             setAssignTechId(reqRow.technicianId?._id || '');
                             setAssignTemplateId(reqRow.templateId?._id || reqRow.templateId || '');
                             setAssignReason('');
-                            if (!reqRow.templateSnapshot && reqRow.categoryId?._id) {
+                            if (!reqRow.templateSnapshot) {
                               try {
-                                const tRes = await templateService.list({
-                                  categoryId: reqRow.categoryId._id,
-                                  status: 'active',
-                                  limit: 50,
-                                });
-                                setAssignTemplates(Array.isArray(tRes?.data) ? tRes.data : []);
+                                const tRes = reqRow.categoryId?._id
+                                  ? await templateService.list({
+                                      categoryId: reqRow.categoryId._id,
+                                      status: 'active',
+                                      limit: 50,
+                                    })
+                                  : null;
+                                const catList = Array.isArray(tRes?.data) ? tRes.data : [];
+                                if (catList.length > 0) {
+                                  setAssignTemplates(catList);
+                                } else {
+                                  const allRes = await templateService.list({ status: 'active', limit: 50 });
+                                  setAssignTemplates(Array.isArray(allRes?.data) ? allRes.data : []);
+                                }
                               } catch {
                                 setAssignTemplates([]);
                               }
@@ -689,18 +697,32 @@ export function ServiceRequestsPage() {
               This request is currently <strong>in_progress</strong>. A clear reason is required to reassign it, and existing service history will be preserved.
             </div>
           )}
-          {assignTarget && !assignTarget.templateSnapshot && assignTemplates.length > 0 && (
+          {assignTarget && !assignTarget.templateSnapshot ? (
             <Select
-              label="Assign Service Template (Locks immutable checklist snapshot)"
-              placeholder="Select active template"
-              options={assignTemplates.map((t) => ({
-                value: t._id,
-                label: `${t.name} (v${t.version} · ${t.checklistItems?.length || 0} items)`,
-              }))}
+              label="Service Template (Optional)"
+              placeholder={
+                assignTemplates.length > 0
+                  ? 'No template (optional)'
+                  : 'No active templates available (optional)'
+              }
+              options={[
+                { value: '', label: 'No template (optional)' },
+                ...assignTemplates.map((t) => ({
+                  value: t._id,
+                  label: `${t.name} (v${t.version} · ${t.checklistItems?.length || 0} items)`,
+                })),
+              ]}
               value={assignTemplateId}
               onChange={(e) => setAssignTemplateId(e.target.value)}
             />
-          )}
+          ) : assignTarget?.templateSnapshot ? (
+            <div className="rounded-control border border-line bg-canvas px-3 py-2 text-xs text-ink-secondary">
+              Assigned Template (locked):{' '}
+              <strong className="text-ink">
+                {assignTarget.templateSnapshot.name || assignTarget.templateId?.name || 'Checklist Snapshot'}
+              </strong>
+            </div>
+          ) : null}
           <Select
             label="Select Active Technician"
             placeholder="Choose an active technician"
