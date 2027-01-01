@@ -26,7 +26,7 @@ const serviceCategorySchema = new mongoose.Schema(
       trim: true,
       maxlength: [120, 'Category slug cannot exceed 120 characters'],
       default() {
-        return slugifyCategoryName(this.name);
+        return this && this.name ? slugifyCategoryName(this.name) : undefined;
       },
     },
     description: {

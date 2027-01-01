@@ -1,5 +1,6 @@
 import { connectDatabase, disconnectDatabase } from '../config/db.js';
 import { ServiceCategory, ServiceTemplate, User } from '../models/index.js';
+import { slugifyCategoryName } from '../models/ServiceCategory.js';
 import { CORE_CATEGORIES, CORE_TEMPLATES } from './seedDefinitions.js';
 
 async function seed() {
@@ -27,6 +28,7 @@ async function seed() {
         {
           $setOnInsert: {
             ...catDef,
+            slug: catDef.slug || slugifyCategoryName(catDef.name),
             createdBy: adminUser._id,
           },
         },
